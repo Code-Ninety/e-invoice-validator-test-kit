@@ -1,11 +1,11 @@
 name: Something is wrong
-description: A wrong answer, a crash, or a text that is unclear
+description: A wrong result, a crash, or a text that is unclear
 body:
   - type: textarea
     id: input
     attributes:
-      label: Input
-      description: The smallest input that shows the problem. Remove anything private.
+      label: Command and case
+      description: The command you ran, the case id, and what your validator printed for it. Remove anything private, keys and header values too.
       render: text
     validations:
       required: true

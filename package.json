@@ -41,6 +41,7 @@
     "mutation": "stryker run",
     "size": "node scripts/size.ts",
     "smoke": "node scripts/smoke.ts",
+    "reference": "node scripts/reference.ts",
     "check": "npm run lint && npm run types && npm run coverage && npm run build && npm run size && npm run smoke",
     "prepack": "npm run build"
   },

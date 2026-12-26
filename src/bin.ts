@@ -3,13 +3,14 @@ import { readFileSync } from 'node:fs';
 import { run } from './command.ts';
 import { answerLines } from './mcp/lines.ts';
 import { createServer } from './mcp/server.ts';
+import { tools } from './mcp/tools.ts';
 
 const { name, version } = JSON.parse(
   readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
 );
 
 async function serve(): Promise<void> {
-  const answer = createServer({ name, version, tools: [] });
+  const answer = createServer({ name, version, tools });
   for await (const line of answerLines(process.stdin, answer)) process.stdout.write(line);
 }
 
