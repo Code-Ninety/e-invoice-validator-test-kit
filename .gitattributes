@@ -1,0 +1,3 @@
+* text=auto eol=lf
+# Kept byte for byte as published, see SHA256SUMS.
+official/** -text
