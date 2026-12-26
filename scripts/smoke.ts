@@ -23,18 +23,28 @@ try {
   // Library, and its types as a strict user sees them.
   writeFileSync(
     join(folder, 'use.ts'),
-    `import { check } from '${name}';\nconst line: number | undefined = check('a \\n')[0]?.line;\nif (line !== 1) throw new Error('wrong answer');\n`,
+    `import { passes, type Report, testValidator } from '${name}';
+const report: Report = await testValidator(() => [], { rules: ['BR-29'] });
+if (passes(report) || report.states['never-reported'] !== 1) throw new Error('wrong answer');
+`,
   );
   const strict = ['--strict', '--module', 'nodenext', '--target', 'es2023', '--types', ''];
   execFileSync(process.execPath, [tsc, ...strict, 'use.ts'], { cwd: folder, stdio: 'inherit' });
   execFileSync(process.execPath, ['use.js'], { cwd: folder, stdio: 'inherit' });
 
-  // Command: exit codes, output, standard input.
-  const [clean, dirty] = [command(['-'], 'a\n'), command(['-'], 'a \n')];
-  assert.deepEqual([clean.status, clean.stdout], [0, '']);
-  assert.deepEqual([dirty.status, dirty.stdout], [1, '-:1:2: Blank at line end\n']);
+  // Command: a validator of one line, which reports nothing.
+  writeFileSync(join(folder, 'quiet.js'), '');
+  const quiet = command(['run', '--rule', 'BR-29', '--', process.execPath, 'quiet.js']);
+  assert.equal(quiet.status, 1, quiet.stderr);
+  assert.match(quiet.stdout, /\nNever reported: BR-29\n/);
+  writeFileSync(join(folder, 'answers.json'), '{ "ubl-invoice_BR-29_1": [] }');
+  const compared = command(['compare', '--rule', 'BR-29', '--json', 'answers.json']);
+  assert.equal(compared.status, 1, compared.stderr);
+  assert.equal(JSON.parse(compared.stdout).answers.right, 1);
+  assert.equal(command(['export', 'cases']).status, 0);
+  assert.match(readFileSync(join(folder, 'cases', 'ubl-invoice_BR-29_1.xml'), 'utf8'), /<Invoice/);
   assert.equal(command(['--version']).stdout, `${version}\n`);
-  assert.equal(command(['no-such-file']).status, 2);
+  assert.equal(command(['wrong']).status, 2);
 
   // MCP server: one request in, one answer out, and it ends when its input closes.
   const _meta = {
@@ -58,6 +68,6 @@ function command(args: string[], input = '') {
     cwd: folder,
     input,
     encoding: 'utf8',
-    timeout: 30_000,
+    timeout: 60_000,
   });
 }
