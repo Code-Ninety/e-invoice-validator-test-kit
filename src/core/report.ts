@@ -23,15 +23,17 @@ export interface RenderOptions {
   all?: boolean;
 }
 
+const count = (number: number, thing: string) => `${number} ${thing}${number === 1 ? '' : 's'}`;
+
 function headline(report: Report, set: CaseSet): string[] {
   const { release, states, answers, rules, whole } = report;
   const { right, missed, falseAlarms, unanswered } = answers;
   const lines = [
-    `Official EN 16931 cases, release ${release}: ${rules.length} rules, ${set.cases.length} cases, ${set.whole.length} whole invoices`,
+    `Official EN 16931 cases, release ${release}: ${count(rules.length, 'rule')}, ${count(set.cases.length, 'case')}, ${count(set.whole.length, 'whole invoice')}`,
     '',
     ...STATES.map(([state, label, note]) => `${label.padEnd(18)}${states[state]}${note}`),
     '',
-    `answers: ${right} right, ${missed} missed, ${falseAlarms} false alarms, ${unanswered} without an answer`,
+    `answers: ${right} right, ${missed} missed, ${count(falseAlarms, 'false alarm')}, ${unanswered} without an answer`,
   ];
   if (set.whole.length > 0) {
     lines.push(`whole invoices: ${whole.clean} of ${set.whole.length} clean`);
@@ -42,9 +44,7 @@ function headline(report: Report, set: CaseSet): string[] {
 function summary({ rule, state, right, missed, falseAlarms, unanswered }: RuleResult): string {
   const parts = [`${right} right`];
   if (missed.length) parts.push(`${missed.length} missed`);
-  if (falseAlarms.length) {
-    parts.push(`${falseAlarms.length} false alarm${falseAlarms.length > 1 ? 's' : ''}`);
-  }
+  if (falseAlarms.length) parts.push(count(falseAlarms.length, 'false alarm'));
   if (unanswered.length) parts.push(`${unanswered.length} without an answer`);
   return `${rule}  ${state}: ${parts.join(', ')}`;
 }
