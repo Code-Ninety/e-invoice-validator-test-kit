@@ -49,15 +49,13 @@ function summary({ rule, state, right, missed, falseAlarms, unanswered }: RuleRe
 type Notes = (id: string) => string;
 
 function detail(result: RuleResult, about: Notes, why: Notes, all: boolean): string[] {
-  const rows = [
-    ...result.missed.map((id) => ['missed', id, about(id)]),
-    ...result.falseAlarms.map((id) => ['false alarm', id, about(id)]),
-    ...result.unanswered.map((id) => ['no answer', id, why(id)]),
+  const rows: [string, string, string][] = [
+    ...result.missed.map((id): [string, string, string] => ['missed', id, about(id)]),
+    ...result.falseAlarms.map((id): [string, string, string] => ['false alarm', id, about(id)]),
+    ...result.unanswered.map((id): [string, string, string] => ['no answer', id, why(id)]),
   ];
   const shown = all ? rows : rows.slice(0, SHOWN);
-  const lines = shown.map(
-    ([kind = '', id = '', note = '']) => `  ${kind.padEnd(13)}${id}  ${clean(note)}`,
-  );
+  const lines = shown.map(([kind, id, note]) => `  ${kind.padEnd(13)}${id}  ${clean(note)}`);
   if (rows.length > shown.length) {
     lines.push(`  and ${rows.length - shown.length} more, shown with --all`);
   }
