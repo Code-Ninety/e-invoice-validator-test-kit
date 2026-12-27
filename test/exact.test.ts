@@ -42,7 +42,7 @@ describe('the text of a report', () => {
       'incomplete        1',
       'untested          0  (no official case shows them broken)',
       '',
-      'answers: 0 right, 1 missed, 1 false alarms, 1 without an answer',
+      'answers: 0 right, 1 missed, 1 false alarm, 1 without an answer',
       'whole invoices: 0 of 2 clean',
       '',
       'R-1  differs: 0 right, 1 false alarm',
