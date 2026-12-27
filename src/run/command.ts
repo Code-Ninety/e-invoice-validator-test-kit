@@ -3,6 +3,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Readable } from 'node:stream';
 import type { Answer } from '../core/types.ts';
+import { decode } from '../text.ts';
 import { type Ask, CannotRunError } from './ask.ts';
 
 export const MAX_OUTPUT = 1_000_000;
@@ -36,11 +37,15 @@ export function endAll(): void {
   for (const child of running) end(child);
 }
 
+const REASONS: Record<string, string> = {
+  ENOENT: 'not found',
+  EMFILE: 'too many open files, lower --parallel',
+};
+
 function cannotStart(name: string, error: unknown): CannotRunError {
   const { code, message } = error as NodeJS.ErrnoException;
-  return new CannotRunError(
-    `Cannot start "${name}": ${code === 'ENOENT' ? 'not found' : (code ?? message)}`,
-  );
+  const reason = code === undefined ? message : (REASONS[code] ?? code);
+  return new CannotRunError(`Cannot start "${name}": ${reason}`);
 }
 
 function start(words: string[]): ChildProcessWithoutNullStreams {
@@ -60,7 +65,7 @@ function collect(stream: Readable, tooMuch: () => void): () => string {
     if (size > MAX_OUTPUT) tooMuch();
     else parts.push(part);
   });
-  return () => Buffer.concat(parts).toString('utf8');
+  return () => decode(Buffer.concat(parts));
 }
 
 interface Ended {
@@ -87,19 +92,21 @@ function run(words: string[], input: string, signal: AbortSignal): Promise<Ended
       flooded = true;
       stop();
     };
-    const stdout = collect(child.stdout, tooMuch);
-    const stderr = collect(child.stderr, tooMuch);
     const over = () => {
       clearTimeout(grace);
       signal.removeEventListener('abort', stop);
       running.delete(child);
     };
-    signal.addEventListener('abort', stop, { once: true });
-    if (signal.aborted) stop();
     child.on('error', (error) => {
       over();
       fail(cannotStart(words[0] ?? '', error));
     });
+    // Out of file descriptors: Node makes no pipes and only sends the error above.
+    if (child.stdout === undefined) return;
+    const stdout = collect(child.stdout, tooMuch);
+    const stderr = collect(child.stderr, tooMuch);
+    signal.addEventListener('abort', stop, { once: true });
+    if (signal.aborted) stop();
     child.on('exit', () => {
       grace = setTimeout(stop, GRACE_MS);
     });

@@ -30,7 +30,9 @@ const modes = {
   words: () => console.log(JSON.stringify(process.argv.slice(2))),
   echo: () => process.stdout.write(input()),
   silent: () => {},
-  crash: () => process.exit(3),
+  crash: () => {
+    process.exitCode = 3;
+  },
   'exit-1': () => {
     console.error('BR-01');
     process.exitCode = 1;

@@ -66,6 +66,14 @@ describe('askCommand', () => {
     expect(await ask(['silent', 'INVOICE_FILE'])).toEqual({ rules: [] });
   });
 
+  test('reads JSON behind a byte order mark, as .NET writes it', async () => {
+    const script = "process.stdout.write('\\ufeff' + JSON.stringify({ errors: ['BR-01'] }))";
+    const asJson = (stdout: string, stderr: string) =>
+      readAnswer(stdout, stderr, { known, path: 'errors[]' });
+    const command = askCommand([process.execPath, '-e', script], { folder, read: asJson });
+    expect(await command('<a/>', 'one', AbortSignal.timeout(20_000))).toEqual({ rules: ['BR-01'] });
+  });
+
   test('takes a crash without output as no answer', async () => {
     expect(await ask(['crash', 'INVOICE_FILE'])).toEqual({ failed: 'exit code 3 and no output' });
   });
