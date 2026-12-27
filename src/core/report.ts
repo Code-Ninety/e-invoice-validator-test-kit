@@ -11,6 +11,9 @@ const STATES: [State, string, string][] = [
   ['untested', 'untested', '  (no official case shows them broken)'],
 ];
 
+const NOTHING_REPORTED =
+  'Look at what the validator prints for one case: a usage message counts as an answer without rules.';
+
 /** Text from outside, made safe to print. */
 export function clean(text: string): string {
   return text.replace(HIDDEN, ' ').slice(0, LONGEST);
@@ -72,7 +75,11 @@ function wholeLines({ whole }: Report, why: Notes): string[] {
 }
 
 /** The report as text. */
-export function renderReport(report: Report, set: CaseSet, { all = false }: RenderOptions): string {
+export function renderReport(
+  report: Report,
+  set: CaseSet,
+  { all = false }: RenderOptions = {},
+): string {
   const descriptions = new Map(set.cases.map(({ id, description }) => [id, description]));
   const reasons = new Map(report.failures.map(({ id, reason }) => [id, reason]));
   const about = (id: string) => descriptions.get(id) ?? '';
@@ -86,6 +93,7 @@ export function renderReport(report: Report, set: CaseSet, { all = false }: Rend
   const never = report.rules.filter(({ state }) => state === 'never-reported');
   if (never.length) {
     lines.push('', `Never reported: ${never.map(({ rule }) => rule).join(', ')}`);
+    if (report.states.agrees + report.states.differs === 0) lines.push(NOTHING_REPORTED);
   }
   const whole = wholeLines(report, why);
   if (whole.length) lines.push('', ...whole);

@@ -1,3 +1,4 @@
+import { clean } from './report.ts';
 import type { Answer, CaseSet, Report, RuleResult, State } from './types.ts';
 
 const MISSING: Answer = { failed: 'not in the answers' };
@@ -57,14 +58,14 @@ function tallyRules(set: CaseSet, answers: ReadonlyMap<string, Answer>): Tally[]
 /** In a whole invoice every rule the set knows is a false alarm. */
 function compareWhole(set: CaseSet, answers: ReadonlyMap<string, Answer>): Report['whole'] {
   const whole: Report['whole'] = { clean: 0, falseAlarms: [], unanswered: [] };
-  const known = new Set(set.rules);
   for (const { id } of set.whole) {
     const answer = answers.get(id) ?? MISSING;
     if ('failed' in answer) {
       whole.unanswered.push(id);
       continue;
     }
-    const rules = [...new Set(answer.rules)].filter((rule) => known.has(rule));
+    const reported = new Set(answer.rules);
+    const rules = set.rules.filter((rule) => reported.has(rule));
     if (rules.length > 0) whole.falseAlarms.push({ id, rules });
     else whole.clean += 1;
   }
@@ -93,7 +94,7 @@ export function compareAnswers(set: CaseSet, answers: ReadonlyMap<string, Answer
   });
   const failures = [...set.cases, ...set.whole].flatMap(({ id }) => {
     const answer = answers.get(id) ?? MISSING;
-    return 'failed' in answer ? [{ id, reason: answer.failed }] : [];
+    return 'failed' in answer ? [{ id, reason: clean(answer.failed) }] : [];
   });
   const whole = compareWhole(set, answers);
   return { release: set.release, states, answers: totals, rules, whole, failures };

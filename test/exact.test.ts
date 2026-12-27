@@ -110,3 +110,38 @@ test('a declaration further down is not one', () => {
   const xml = '<!-- <?xml version="1.0"?> -->\n<a/>';
   expect(documentText(xml)).toBe(`<?xml version="1.0" encoding="UTF-8"?>\n${xml}`);
 });
+
+test('whole invoices list their false alarms in the order of the rules', () => {
+  const given = new Map<string, Answer>([['w1', { rules: ['R-3', 'R-1', 'R-3'] }]]);
+  expect(compareAnswers(set, given).whole.falseAlarms).toEqual([
+    { id: 'w1', rules: ['R-1', 'R-3'] },
+  ]);
+});
+
+test('a reason in the report is safe to print and short', () => {
+  const given = new Map<string, Answer>([['a', { failed: `\u009b2J${'y'.repeat(500)}` }]]);
+  const [first] = compareAnswers(set, given).failures;
+  expect(first?.reason).toBe(` 2J${'y'.repeat(197)}`);
+});
+
+describe('when no rule was reported anywhere', () => {
+  const hint = 'a usage message counts as an answer without rules';
+  const quiet: Answer = { rules: [] };
+  const text = (one: Answer) =>
+    renderReport(
+      compareAnswers(set, new Map(['a', 'b', 'c'].map((id) => [id, id === 'b' ? one : quiet]))),
+      set,
+    );
+
+  test('the report says where to look', () => {
+    expect(text(quiet)).toContain(`${hint}.\n`);
+  });
+
+  test('but not when one was', () => {
+    expect(text({ rules: ['R-2'] })).not.toContain(hint);
+    const one = new Map([...answers, ['b', { rules: ['R-2'] }], ['c', quiet]]);
+    expect(renderReport(compareAnswers(set, one), set)).not.toContain(hint);
+    expect(renderReport(compareAnswers(set, answers), set)).not.toContain(hint);
+    expect(renderReport(compareAnswers(set, new Map()), set)).not.toContain(hint);
+  });
+});
