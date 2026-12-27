@@ -34,6 +34,12 @@ test('shows progress on a terminal', async () => {
   expect(err).toMatch(/(\d+) of \1\n$/);
 });
 
+test('an error begins on a line of its own', async () => {
+  const words = [process.execPath, '-e', 'process.exitCode = 1'];
+  const { err } = await command(['run', '--', ...words], true);
+  expect(err).toMatch(/\r\d+ of 1202\ne-invoice-validator-test-kit: The first 5/);
+});
+
 test('says why a folder cannot be made', async () => {
   const { code, err } = await command(['export', join(folder, 'no', 'parent')]);
   expect([code, err.includes('ENOENT')]).toEqual([2, true]);

@@ -18,6 +18,8 @@ export interface AskOptions {
 }
 
 const FIRST = 5;
+/** The longest time a Node timer can wait. */
+const LONGEST_MS = 2 ** 31 - 1;
 
 /** One document, with a time limit that holds even if `ask` does not watch the signal. */
 async function askOne(
@@ -62,6 +64,12 @@ export async function askAll(
   ask: Ask,
   { parallel, timeoutMs, keepGoing, onAnswer }: AskOptions,
 ): Promise<Map<string, Answer>> {
+  if (!(Number.isInteger(parallel) && parallel > 0)) {
+    throw new RangeError('parallel is a whole number from 1');
+  }
+  if (!(timeoutMs > 0 && timeoutMs <= LONGEST_MS)) {
+    throw new RangeError(`timeoutMs is more than 0 and at most ${LONGEST_MS}`);
+  }
   const answers = new Map<string, Answer>();
   const stop = new AbortController();
   let next = 0;
@@ -78,7 +86,7 @@ export async function askAll(
       }
     }
   };
-  const workers = Array.from({ length: parallel }, () =>
+  const workers = Array.from({ length: Math.min(parallel, documents.length) }, () =>
     work().catch((error: unknown) => {
       stop.abort(error);
     }),
