@@ -1,5 +1,7 @@
 # E-invoice validator test kit for EN 16931
 
+[![Tests](https://github.com/Code-Ninety/e-invoice-validator-test-kit/actions/workflows/ci.yml/badge.svg)](https://github.com/Code-Ninety/e-invoice-validator-test-kit/actions/workflows/ci.yml) [![Security](https://github.com/Code-Ninety/e-invoice-validator-test-kit/actions/workflows/security.yml/badge.svg)](https://github.com/Code-Ninety/e-invoice-validator-test-kit/actions/workflows/security.yml)
+
 This kit tests an e-invoice validator, yours or one you are about to buy, with the official EN 16931 test cases and shows rule by rule where its answers differ from the official ones.
 
 It is for developers who write or maintain such a validator, and for teams who have to choose one. You need Node.js 22 or newer. The kit has no other dependencies, no account and no sign-in, and your validator can be written in any language.
@@ -83,6 +85,12 @@ cd e-invoice-validator-test-kit
 npm ci --ignore-scripts
 npm run reference
 ```
+
+Machines check every change, and [anyone can read the runs](https://github.com/Code-Ninety/e-invoice-validator-test-kit/actions):
+
+- More than 250 tests, on Linux, macOS and Windows with Node.js 22, 24 and 26. They cover 99% of the lines.
+- Small faults, put into the core one at a time: the tests have to notice every one.
+- CodeQL, a search for secrets in the whole history, and an audit of the tools for known holes.
 
 ## What it does not do
 
