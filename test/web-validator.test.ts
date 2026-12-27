@@ -158,6 +158,11 @@ describe('addresses', () => {
     expect(() => make(address, { myServer: true })).toThrow(expected);
   });
 
+  test('an address that cannot be read is not shown: it may hold a password', () => {
+    expect(() => make('http://me:secret@ho st/')).toThrow('not an address');
+    expect(() => make('http://me:secret@ho st/')).not.toThrow('secret');
+  });
+
   test('a header that cannot be sent is refused without showing its value', () => {
     const headers: [string, string][] = [['X-Key', 'secret\r\nX: y']];
     expect(() => make('http://localhost/', { headers })).toThrow('X-Key');

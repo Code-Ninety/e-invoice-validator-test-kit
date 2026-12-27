@@ -1,5 +1,5 @@
-import { clean } from '../core/report.ts';
 import type { Answer } from '../core/types.ts';
+import { decode } from '../text.ts';
 import { type Ask, CannotRunError } from './ask.ts';
 import { MAX_OUTPUT, TOO_MUCH } from './command.ts';
 
@@ -21,7 +21,8 @@ function checked(address: string, myServer: boolean): URL {
   try {
     url = new URL(address);
   } catch {
-    throw new CannotRunError(`"${clean(address)}" is not an address`);
+    // Not shown, because it may hold a password.
+    throw new CannotRunError('This is not an address, it looks like http://localhost:8080/check');
   }
   if (url.protocol !== 'http:' && url.protocol !== 'https:') {
     throw new CannotRunError('The address must begin with http:// or https://');
@@ -31,7 +32,7 @@ function checked(address: string, myServer: boolean): URL {
   }
   if (!(myServer || isLocal(url.hostname))) {
     throw new CannotRunError(
-      `${url.hostname} is not this computer. Add --my-server if it is yours to send 1,202 requests to.`,
+      `${url.hostname} is not this computer. Add --my-server if it is yours to send up to 1,202 requests to.`,
     );
   }
   return url;
@@ -71,7 +72,7 @@ async function readBody(response: Response): Promise<string | undefined> {
     if (size > MAX_OUTPUT) return undefined;
     parts.push(part);
   }
-  return Buffer.concat(parts).toString('utf8');
+  return decode(Buffer.concat(parts));
 }
 
 async function answerOf(response: Response, read: WebOptions['read']): Promise<Answer> {
