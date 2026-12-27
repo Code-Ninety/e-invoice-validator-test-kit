@@ -1,13 +1,24 @@
 {
   "name": "e-invoice-validator-test-kit",
   "version": "0.1.0",
-  "description": "Run the official EN 16931 test cases against any e-invoice validator and see rule by rule where it differs",
+  "description": "Tests any e-invoice validator with the official EN 16931 cases and shows where it differs.",
+  "keywords": [
+    "e-invoice",
+    "validator",
+    "en-16931",
+    "test-kit",
+    "ubl",
+    "cii",
+    "schematron",
+    "conformance-testing"
+  ],
   "license": "MIT AND EUPL-1.2",
   "author": "Code Ninety <engineering@codeninety.com>",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/Code-Ninety/e-invoice-validator-test-kit.git"
   },
+  "homepage": "https://codeninety.com/research/erp-market-share-2026",
   "bugs": "https://github.com/Code-Ninety/e-invoice-validator-test-kit/issues",
   "type": "module",
   "sideEffects": false,
