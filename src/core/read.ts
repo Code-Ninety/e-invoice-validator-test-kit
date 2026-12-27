@@ -13,8 +13,8 @@ const QUOTED = 100;
 function trimHyphens(run: string): string {
   let start = 0;
   let end = run.length;
-  while (start < end && run[start] === '-') start += 1;
-  while (end > start && run[end - 1] === '-') end -= 1;
+  while (run[start] === '-') start += 1;
+  while (run[end - 1] === '-') end -= 1;
   return run.slice(start, end);
 }
 
@@ -35,11 +35,11 @@ function* strings(value: unknown, withKeys: boolean): Generator<string> {
   while (left.length > 0) {
     const next = left.pop();
     if (typeof next === 'string') yield next;
-    else if (typeof next === 'object' && next !== null) {
-      const list = Array.isArray(next);
-      for (const [key, inner] of Object.entries(next).reverse()) {
+    else if (next !== null) {
+      // The keys of a list are numbers, never a rule name.
+      for (const [key, inner] of Object.entries(next as object).reverse()) {
         left.push(inner);
-        if (withKeys && !list) left.push(key);
+        if (withKeys) left.push(key);
       }
     }
   }
@@ -49,8 +49,9 @@ function json(text: string): { value: unknown } | undefined {
   try {
     return { value: JSON.parse(text) };
   } catch {
-    return undefined;
+    // Not JSON.
   }
+  return undefined;
 }
 
 function step(value: unknown, key: string): { value: unknown } | undefined {
@@ -79,7 +80,7 @@ function valuesAt(root: unknown, path: string): { values: unknown[] } | { failed
       return { failed: `the answer has no list at "${name}"` };
     }
     inList = true;
-    values = values.flatMap((value) => (Array.isArray(value) ? value : []));
+    values = values.filter((value) => Array.isArray(value)).flat();
   }
   return { values };
 }

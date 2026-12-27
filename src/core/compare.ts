@@ -2,21 +2,21 @@ import type { Answer, CaseSet, Report, RuleResult, State } from './types.ts';
 
 const MISSING: Answer = { failed: 'not in the answers' };
 
-interface Tally extends RuleResult {
-  brokenCases: number;
+interface Tally extends Omit<RuleResult, 'state'> {
+  hasBroken: boolean;
   brokenReported: number;
 }
 
 function stateOf(tally: Tally): State {
-  const { falseAlarms, missed, unanswered, brokenCases, brokenReported } = tally;
+  const { falseAlarms, missed, unanswered, hasBroken, brokenReported } = tally;
   if (falseAlarms.length > 0 || (missed.length > 0 && brokenReported > 0)) return 'differs';
   if (missed.length > 0) return 'never-reported';
   if (unanswered.length > 0) return 'incomplete';
-  return brokenCases === 0 ? 'untested' : 'agrees';
+  return hasBroken ? 'agrees' : 'untested';
 }
 
 function count(tally: Tally, id: string, broken: boolean, answer: Answer): void {
-  if (broken) tally.brokenCases += 1;
+  if (broken) tally.hasBroken = true;
   if ('failed' in answer) {
     tally.unanswered.push(id);
     return;
@@ -37,12 +37,11 @@ function tallyRules(set: CaseSet, answers: ReadonlyMap<string, Answer>): Tally[]
     if (known) return known;
     const fresh: Tally = {
       rule,
-      state: 'agrees',
       right: 0,
       missed: [],
       falseAlarms: [],
       unanswered: [],
-      brokenCases: 0,
+      hasBroken: false,
       brokenReported: 0,
     };
     tallies.set(rule, fresh);
@@ -82,8 +81,9 @@ export function compareAnswers(set: CaseSet, answers: ReadonlyMap<string, Answer
   };
   const totals = { right: 0, missed: 0, falseAlarms: 0, unanswered: 0 };
   const rules = tallyRules(set, answers).map((tally): RuleResult => {
-    const { brokenCases: _, brokenReported: __, ...result } = tally;
-    result.state = stateOf(tally);
+    const { rule, right, missed, falseAlarms, unanswered } = tally;
+    const state = stateOf(tally);
+    const result = { rule, state, right, missed, falseAlarms, unanswered };
     states[result.state] += 1;
     totals.right += result.right;
     totals.missed += result.missed.length;
