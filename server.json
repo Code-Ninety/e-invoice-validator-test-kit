@@ -8,13 +8,13 @@
     "url": "https://github.com/Code-Ninety/e-invoice-validator-test-kit",
     "source": "github"
   },
-  "version": "0.1.0",
+  "version": "1.0.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "e-invoice-validator-test-kit",
-      "version": "0.1.0",
+      "version": "1.0.0",
       "packageArguments": [
         {
           "type": "positional",
