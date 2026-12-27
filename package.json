@@ -1,6 +1,6 @@
 {
   "name": "e-invoice-validator-test-kit",
-  "version": "0.1.0",
+  "version": "1.0.0",
   "mcpName": "io.github.Code-Ninety/e-invoice-validator-test-kit",
   "description": "Tests any e-invoice validator with the official EN 16931 cases and shows where it differs.",
   "keywords": [

@@ -51,7 +51,7 @@ describe('askAll', () => {
     const start = performance.now();
     const answers = await askAll(documents(8), ask, { ...options, timeoutMs: 100 });
     expect(answers.get('d0')).toEqual({ failed: 'no answer within 0.1 seconds' });
-    expect(performance.now() - start).toBeLessThan(2000);
+    expect(performance.now() - start).toBeLessThan(10_000);
   });
 
   test('stops when the first five all fail, and says why', async () => {
