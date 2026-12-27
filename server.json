@@ -1,0 +1,29 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Code-Ninety/e-invoice-validator-test-kit",
+  "title": "E-invoice Validator Test Kit",
+  "description": "Tests any e-invoice validator with the official EN 16931 cases and shows where it differs.",
+  "websiteUrl": "https://codeninety.com/research/erp-market-share-2026",
+  "repository": {
+    "url": "https://github.com/Code-Ninety/e-invoice-validator-test-kit",
+    "source": "github"
+  },
+  "version": "0.1.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "e-invoice-validator-test-kit",
+      "version": "0.1.0",
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}
