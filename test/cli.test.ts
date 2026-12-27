@@ -105,6 +105,18 @@ describe('run', () => {
     expect([answered.code, refused.code, new Set(keys)]).toEqual([1, 1, new Set(['a: b'])]);
   });
 
+  test.skipIf(process.platform === 'win32')('answers 2 when files run out', async () => {
+    const words = 'ulimit -n 64; exec "$0" src/bin.ts run --parallel 32 -- sleep 2';
+    const kit = spawn('/bin/sh', ['-c', words, process.execPath]);
+    let err = '';
+    kit.stderr.on('data', (part) => {
+      err += part;
+    });
+    const [code] = await once(kit, 'close');
+    expect(err).toBe(`${NAME}: Cannot start "sleep": too many open files, lower --parallel\n`);
+    expect(code).toBe(2);
+  });
+
   test('leaves no folder behind', async () => {
     const mine = () => readdirSync(tmpdir()).filter((name) => name.startsWith(NAME));
     const before = mine();
@@ -209,6 +221,36 @@ describe('compare', () => {
     });
   });
 
+  test('reads outputs named after the exported file, beside the exported files', async () => {
+    const target = join(folder, 'cases');
+    await command('export', '--rule', 'BR-29', target);
+    const { err } = await command('compare', '--rule', 'BR-29', target);
+    expect(err).toContain('holds no output named after a case');
+    for (const [id, rules] of Object.entries(recorded)) {
+      if (existsSync(join(target, `${id}.xml`))) {
+        writeFileSync(join(target, `${id}.xml.txt`), rules.join('\n'));
+      }
+    }
+    const { code, out } = await command('compare', '--rule', 'BR-29', target);
+    expect(out).toMatch(/\nagrees {12}1\n/);
+    expect(code).toBe(0);
+  });
+
+  test('reads what Windows PowerShell writes with >: UTF-16', async () => {
+    const wide = (text: string) => Buffer.from(`\ufeff${text}`, 'utf16le');
+    const target = join(folder, 'outputs');
+    mkdirSync(target);
+    for (const [id, rules] of Object.entries(recorded)) {
+      writeFileSync(join(target, `${id}.txt`), wide(rules.join('\n')));
+    }
+    const args = ['compare', '--rule', 'BR-29'];
+    const { code, out } = await command(...args, '--json', target);
+    expect(code).toBe(0);
+    const before = join(folder, 'before.json');
+    writeFileSync(before, wide(out));
+    expect((await command(...args, '--baseline', before, target)).code).toBe(0);
+  });
+
   test('two outputs for one document are refused', async () => {
     const target = join(folder, 'outputs');
     mkdirSync(target);
@@ -241,6 +283,9 @@ describe('compare', () => {
     const worse = await command(...args, later);
     expect(worse.code).toBe(1);
     expect(worse.out).toMatch(/\nWorse than before: BR-CO-15\n$/);
+    const asJson = await command(...args, '--json', later);
+    expect(report(asJson.out).states.differs).toBe(1);
+    expect(asJson.err).toBe('Worse than before: BR-CO-15\n');
   });
 
   test.each(['{}', '[]', 'x', '{"rules":[{"rule":1}],"whole":{}}'])(
@@ -294,6 +339,13 @@ describe('the command line', () => {
     [['compare', 'a', 'b'], 'Name the file or folder of answers'],
     [['compare', 'gone.json'], 'gone.json'],
     [['export'], 'Name a new folder'],
+    [['compare', '--url', 'http://localhost/', 'a.json'], '--url does not go with compare'],
+    [['compare', '--parallel', '9', 'a.json'], '--parallel does not go with compare'],
+    [['compare', 'a.json', '--', 'java'], 'Only run takes a command after --'],
+    [['compare', '--ids', 'a', 'package.json'], '--ids and --refused are for a folder of outputs'],
+    [['export', '--json', 'x'], '--json does not go with export'],
+    [['mcp', '--all'], '--all does not go with mcp'],
+    [['mcp', 'x'], 'mcp takes nothing else'],
   ])('answers 2 for %j', async (args, expected) => {
     const { code, out, err } = await command(...args);
     expect([code, out]).toEqual([2, '']);

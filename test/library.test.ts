@@ -49,6 +49,36 @@ describe('testValidator', () => {
     );
   });
 
+  test.each([
+    [[{ id: 'BR-01' }]],
+    [{ rules: 'BR-01' }],
+    [{ rules: [1] }],
+    [{ rules: undefined }],
+    [{ failed: undefined }],
+    [null],
+    ['BR-01'],
+  ])('%j is no answer', async (given) => {
+    const report = await testValidator(() => given as never, { rules, keepGoing: true });
+    expect(report.answers.unanswered).toBe(count);
+    expect(report.failures[0]?.reason).toBe(
+      'the validator returned neither rule names nor an answer',
+    );
+  });
+
+  test.each([
+    [{ parallel: 0 }, 'parallel'],
+    [{ parallel: Number.NaN }, 'parallel'],
+    [{ parallel: 1.5 }, 'parallel'],
+    [{ parallel: Number.POSITIVE_INFINITY }, 'parallel'],
+    [{ timeoutMs: 0 }, 'timeoutMs'],
+    [{ timeoutMs: Number.NaN }, 'timeoutMs'],
+    [{ timeoutMs: Number.POSITIVE_INFINITY }, 'timeoutMs'],
+  ])('refuses %j', async (options, name) => {
+    const never = testValidator(() => [], { rules, ...options });
+    await expect(never).rejects.toThrow(RangeError);
+    await expect(never).rejects.toThrow(name);
+  });
+
   test('stops when nothing answers', async () => {
     await expect(testValidator(() => ({ failed: 'x' }))).rejects.toThrow(CannotRunError);
   });

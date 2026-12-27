@@ -17,7 +17,7 @@
 2. `path`, such as `errors[].id` or `[].rule` or `report.items[].rule.code`: `stdout` must be JSON, otherwise failed with its beginning (`the answer is not JSON, it begins: …`, 100 characters, of `stderr` if `stdout` is empty; both empty: `the answer is empty, not JSON`). A key missing before the first `[]` fails (`the answer has no "errors"`); after it, it is skipped. Rule names are read in the strings found.
    At the place itself every string below it is read.
 3. No `path`: rule names anywhere. If `stdout` is JSON, its strings and keys are read decoded, otherwise the text; `stderr` always as text.
-A rule name counts only as a whole word: letters, digits, `_` and inner `-` belong to a word, so `BR-1`, `BR-10`, `PEPPOL-BR-01` and `BR-01-x` are not `BR-01`; `[BR-01]-text` is. Case matters. Each known rule once, in order of appearance. Time grows evenly with length.
+A rule name counts only as a whole word: letters, digits, `_` and inner `-` belong to a word, so `BR-1`, `BR-10`, `PEPPOL-BR-01` and `BR-01-x` are not `BR-01`; `[BR-01]-text` is. Case matters. Each known rule once, in order of appearance. Bytes are UTF-8, or UTF-16LE if they begin with its byte order mark (Windows PowerShell writes that with `>`); the mark is never part of the text. Time grows evenly with length.
 
 ## Comparing (`src/core/compare.ts`)
 `compareAnswers(set, answers)`; `answers` is a Map from id to answer; an id that is missing counts as failed (`not in the answers`). Per official answer: right, missed (broken, not reported), false alarm (not broken, reported), unanswered. State of a rule, first that fits:
@@ -29,7 +29,7 @@ A rule name counts only as a whole word: letters, digits, `_` and inner `-` belo
 | `untested` | the key holds no broken case for it (2 of 201: BR-CO-25, UBL-SR-43) |
 | `agrees` | everything else |
 
-So a validator that says nothing agrees on 0 rules, and one that reports everything agrees on 0. Only rules with a case in the set are listed. The report (`--json` prints exactly this):
+So a validator that says nothing agrees on 0 rules, and one that reports everything agrees on 0. Only rules with a case in the set are listed. A whole invoice's false alarms stand in the order of the rules; a reason is cleaned and cut like all text of a validator (Limits). The report (`--json` prints exactly this):
 ```ts
 { release, states: Record<State, number>,
   answers: { right, missed, falseAlarms, unanswered },            // numbers
@@ -39,6 +39,8 @@ So a validator that says nothing agrees on 0 rules, and one that reports everyth
 ```
 `passes(report)`: every state is `agrees` or `untested`, no whole invoice has a false alarm or lacks an answer. `worse(report, before)`: names of rules that were `agrees` or `untested` in `before` and are not now, and ids of whole invoices that were clean or not asked and now are not.
 
+If no rule is ever reported where it is broken, the text report says to look at what the validator prints: a usage message with an exit code counts as an answer without rules.
+
 ## Command
 ```
 e-invoice-validator-test-kit run [options] -- <command> [arguments]    without the word INVOICE_FILE the invoice goes to standard input
@@ -47,19 +49,19 @@ e-invoice-validator-test-kit export <new folder>                       writes ev
 e-invoice-validator-test-kit compare [options] <answers.json | folder>
 e-invoice-validator-test-kit mcp
 ```
-`compare` reads `{ "<id>": ["BR-01"] | null }` (null: no answer; an unknown id is an error that names it), or a folder of outputs `<id>.<any ending>` read as above.
-Options: `--rule <id>` (repeat; leaves whole invoices out), `--syntax ubl|cii`, `--cases-only` (no whole invoices), `--ids <path>`, `--refused <text>`, `--field <name>` (send as a form file), `--header "Name: value"` (repeat), `--my-server`, `--parallel <1-32>` (4), `--timeout <seconds>` (30), `--keep-going`, `--baseline <report.json>`, `--all` (every case of the rules that differ or are incomplete, otherwise three per rule), `--json`, `-h`, `-v`.
-Exit: 0 `passes` (with `--baseline`: nothing worse), 1 otherwise, 2 could not run. Progress goes to standard error, only on a terminal. `INVOICE_FILE` is a plain word because zsh and PowerShell change `{file}`.
+`compare` reads `{ "<id>": ["BR-01"] | null }` (null: no answer; an unknown id is an error that names it), or a folder of outputs `<id>.<any ending>` read as above (`<id>.xml.txt` too). The exported invoices themselves are not outputs, so both may stand in one folder. A folder without any output is an error.
+Options: `--rule <id>` (repeat; leaves whole invoices out), `--syntax ubl|cii`, `--cases-only` (no whole invoices), `--ids <path>`, `--refused <text>`, `--field <name>` (send as a form file), `--header "Name: value"` (repeat), `--my-server`, `--parallel <1-32>` (4), `--timeout <seconds>` (30), `--keep-going`, `--baseline <report.json>`, `--all` (every case of the rules that differ or are incomplete, otherwise three per rule), `--json`, `-h`, `-v`. `compare` takes the choice of cases, `--ids`, `--refused` (both for a folder only), `--baseline`, `--all`, `--json`; `export` the choice of cases; `mcp` nothing. Any other option is an error, not ignored.
+Exit: 0 `passes` (with `--baseline`: nothing worse), 1 otherwise, 2 could not run. Progress goes to standard error, only on a terminal; with `--json` and `--baseline` also what got worse. `INVOICE_FILE` is a plain word because zsh and PowerShell change `{file}`.
 
 ## Library
-`loadCases()`, `selectCases(set, { rules, syntax, whole })`, `testValidator(validate, options)` with `validate(xml, id, signal)` returning rule names or an answer, `readAnswer`, `compareAnswers`, `passes`, `worse`, `renderReport`, and the types. MCP: `official_cases { rule }` gives the cases of a rule; `compare_answers { answers }` (the object `compare` reads) gives the report on just the cases in it. The MCP server starts no command and opens no address.
+`loadCases()`, `selectCases(set, { rules, syntax, whole })`, `testValidator(validate, options)` with `validate(xml, id, signal)` returning rule names or an answer (anything else is no answer; `parallel` and `timeoutMs` out of range are a `RangeError`), `readAnswer`, `compareAnswers`, `passes`, `worse`, `renderReport`, and the types. MCP: `official_cases { rule }` gives the cases of a rule; `compare_answers { answers }` (the object `compare` reads) gives the report on just the cases in it. The MCP server starts no command and opens no address.
 
 ## Limits against hostile input
 - The command is started without a shell, words as given, only `INVOICE_FILE` replaced. Files go into a fresh private folder (`e-invoice-validator-test-kit-…` in the system's temporary folder) that is removed at the end, also after Ctrl-C (exit 130).
-- Each answer: at most 1 MB per stream (more: failed), at most `--timeout`, then the process AND its children are ended. A command that can't be started stops the run with exit 2. Ended by a signal, or a non-zero exit with no output at all: failed. Other exit codes mean nothing, validators use them differently.
+- Each answer: at most 1 MB per stream (more: failed), at most `--timeout`, then the process AND its children are ended. A command that can't be started, also for want of file descriptors, stops the run with exit 2. Ended by a signal, or a non-zero exit with no output at all: failed. Other exit codes mean nothing, validators use them differently.
 - Addresses: http and https. Without `--my-server` only this computer (`localhost`, `*.localhost`, `127.0.0.0/8`, `[::1]`): 1,202 requests are not to be sent to a stranger. No redirect is followed. Read: 2xx; 4xx if it names a known rule. Everything else: failed.
 - If the first five documents asked all fail, the run stops and shows why, unless `--keep-going`.
-- Text of a validator is printed without control characters, cut to 200 characters. Header values are never printed. JSON of any depth is read without a crash. `compare` opens only regular files with known names, no links, at most 1 MB each; answers.json and the baseline at most 20 MB.
+- Text of a validator is printed without control characters, cut to 200 characters. Header values are never printed, nor an address that cannot be read. JSON of any depth is read without a crash. `compare` opens only regular files with known names, no links, at most 1 MB each; answers.json and the baseline at most 20 MB.
 
 ## What it does not do
 - It does not test XRechnung, Peppol, Factur-X or PINT rules, only EN 16931 ones; of the 982 checks in CEN's UBL rules its published cases test 201.

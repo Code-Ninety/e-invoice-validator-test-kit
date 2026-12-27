@@ -8,7 +8,7 @@ import { compareAnswers, passes, worse } from './core/compare.ts';
 import { type ReadOptions, readAnswer } from './core/read.ts';
 import { clean, renderReport } from './core/report.ts';
 import { documentText, selectCases } from './core/select.ts';
-import type { Answer, CaseSet, Report, Selection, Syntax } from './core/types.ts';
+import type { CaseSet, Report, Selection, Syntax } from './core/types.ts';
 import { testValidator } from './index.ts';
 import { type Ask, CannotRunError } from './run/ask.ts';
 import { askCommand, endAll } from './run/command.ts';
@@ -54,6 +54,9 @@ Output:
   -h, --help
   -v, --version
 
+compare reads { "<id>": ["BR-01"] | null }, where null is no answer, or a folder with one output
+per case, named <id>.txt or with any other ending.
+
 Exit codes: 0 everything agrees (with --baseline: nothing is worse), 1 it does not, 2 could not run.
 `;
 
@@ -93,11 +96,27 @@ const parse = (args: string[]) =>
   parseArgs({ args, options: OPTIONS, allowPositionals: true, strict: true });
 type Values = ReturnType<typeof parse>['values'];
 
+const CHOICE = ['rule', 'syntax', 'cases-only'];
+/** The options of each command. `run` takes them all. */
+const TAKES = {
+  compare: [...CHOICE, 'ids', 'refused', 'baseline', 'all', 'json'],
+  export: CHOICE,
+  mcp: [],
+};
+
 interface Call {
   values: Values;
   targets: string[];
   words: string[];
   around: Around;
+}
+
+/** An option that would do nothing is a mistake, so it is said. */
+function checkOptions(name: keyof typeof TAKES, { values, words }: Call): void {
+  const takes: string[] = TAKES[name];
+  const other = Object.keys(values).find((option) => !takes.includes(option));
+  if (other !== undefined) throw new TypeError(`--${other} does not go with ${name}`);
+  if (words.length > 0) throw new TypeError('Only run takes a command after --');
 }
 
 function wholeNumber(
@@ -190,27 +209,31 @@ function temporary() {
   };
 }
 
-function progress({ terminal, err }: Around, total: number): (answer: Answer) => void {
+function progress({ terminal, err }: Around, total: number) {
   let done = 0;
-  return () => {
-    done += 1;
-    if (terminal) err(`\r${done} of ${total}${done === total ? '\n' : ''}`);
+  return {
+    answered: () => {
+      done += 1;
+      if (terminal) err(`\r${done} of ${total}`);
+    },
+    end: () => {
+      if (terminal && done > 0) err('\n');
+    },
   };
 }
 
 function finish(call: Call, report: Report, set: CaseSet, before: Report | undefined): number {
   const { values, around } = call;
   const fallen = before && worse(report, before);
+  const change = fallen?.length
+    ? `Worse than before: ${fallen.join(', ')}\n`
+    : 'Nothing is worse than before.\n';
   if (values.json) {
     around.out(`${JSON.stringify(report, null, 2)}\n`);
+    if (fallen?.length) around.err(change);
   } else {
     around.out(renderReport(report, set, { all: values.all === true }));
-    if (fallen) {
-      const text = fallen.length
-        ? `Worse than before: ${fallen.join(', ')}`
-        : 'Nothing is worse than before.';
-      around.out(`\n${text}\n`);
-    }
+    if (fallen) around.out(`\n${change}`);
   }
   return (fallen ? fallen.length === 0 : passes(report)) ? 0 : 1;
 }
@@ -227,6 +250,7 @@ async function runValidator(call: Call): Promise<number> {
   const timeout = wholeNumber(values.timeout, '--timeout', 3600, 30);
   const reading = readingOf(values, set);
   const before = baselineOf(values);
+  const shown = progress(around, set.cases.length + set.whole.length);
   const temp = temporary();
   try {
     const ask = askerOf(call, reading, temp.folder);
@@ -235,15 +259,17 @@ async function runValidator(call: Call): Promise<number> {
       parallel,
       timeoutMs: timeout * 1000,
       keepGoing: values['keep-going'] === true,
-      onAnswer: progress(around, set.cases.length + set.whole.length),
+      onAnswer: shown.answered,
     });
     return finish(call, report, set, before);
   } finally {
+    shown.end();
     temp.done();
   }
 }
 
 function compareGiven(call: Call): number {
+  checkOptions('compare', call);
   const { values, targets } = call;
   const [path] = targets;
   if (path === undefined || targets.length > 1) {
@@ -251,12 +277,16 @@ function compareGiven(call: Call): number {
   }
   const all = loadCases();
   const set = selectCases(all, selectionOf(values));
-  const ids = new Set([...all.cases, ...all.whole].map(({ id }) => id));
-  const answers = readAnswers(path, ids, readingOf(values, all));
+  const documents = new Map(
+    [...all.cases, ...all.whole].map(({ id, xml }) => [id, documentText(xml)]),
+  );
+  const answers = readAnswers(path, documents, readingOf(values, all));
   return finish(call, compareAnswers(set, answers), set, baselineOf(values));
 }
 
-function exportCases({ values, targets, around }: Call): number {
+function exportCases(call: Call): number {
+  checkOptions('export', call);
+  const { values, targets, around } = call;
   const [folder] = targets;
   if (folder === undefined || targets.length > 1) throw new TypeError('Name a new folder');
   const set = selectCases(loadCases(), selectionOf(values));
@@ -299,6 +329,8 @@ async function dispatch(args: string[], around: Around): Promise<number> {
   if (name === 'compare') return compareGiven(call);
   if (name === 'export') return exportCases(call);
   if (name === 'mcp') {
+    checkOptions('mcp', call);
+    if (targets.length > 0) throw new TypeError('mcp takes nothing else');
     await around.serve();
     return 0;
   }

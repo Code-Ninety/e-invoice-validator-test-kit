@@ -1,3 +1,4 @@
+import { isNames, isObject } from './answers.ts';
 import { loadCases } from './cases.ts';
 import { compareAnswers } from './core/compare.ts';
 import { documentText, selectCases } from './core/select.ts';
@@ -26,10 +27,13 @@ export interface TestOptions extends Selection {
   onAnswer?: (answer: Answer, id: string) => void;
 }
 
-function answerOf(given: string[] | Answer): Answer {
-  if (Array.isArray(given)) return { rules: given };
-  if (typeof given === 'object' && given !== null && ('rules' in given || 'failed' in given)) {
-    return given;
+/** Checked, because a validator may be written without types. */
+function answerOf(given: unknown): Answer {
+  if (isNames(given)) return { rules: given };
+  if (isObject(given)) {
+    const { rules, failed } = given;
+    if (typeof failed === 'string') return { failed };
+    if (isNames(rules)) return { rules };
   }
   return { failed: 'the validator returned neither rule names nor an answer' };
 }
