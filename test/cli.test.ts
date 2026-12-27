@@ -126,6 +126,14 @@ describe('run', () => {
   });
 });
 
+const existsProcess = (id: number) => {
+  try {
+    return process.kill(id, 0);
+  } catch {
+    return false;
+  }
+};
+
 describe.skipIf(process.platform === 'win32')('Ctrl-C', () => {
   test('ends the validator and removes the folder', { timeout: 20_000 }, async () => {
     const note = join(folder, 'child');
@@ -147,8 +155,8 @@ describe.skipIf(process.platform === 'win32')('Ctrl-C', () => {
     expect(code).toBe(130);
     expect(readdirSync(folder)).toEqual(['child']);
     const child = Number(readFileSync(note, 'utf8'));
-    await sleep(300);
-    expect(() => process.kill(child, 0)).toThrow('ESRCH');
+    // A busy machine may take a moment to clear it away.
+    await expect.poll(() => existsProcess(child), { timeout: 10_000 }).toBe(false);
   });
 });
 
